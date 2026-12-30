@@ -43,6 +43,17 @@ and WebAssembly don't load from `file://`:
 Any static host works the same way (GitHub Pages, Netlify, nginx and so on). No special headers
 are needed.
 
+### GitHub Pages
+
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) does the whole job on every push to
+`main`: it builds `web/engine.wasm`, runs the engine tests, checks the build against the reference
+worlds, and publishes `web/` to the `gh-pages` branch. It pushes with the built-in `GITHUB_TOKEN`,
+so no secrets or deploy keys are needed. Pull requests are built and checked but not published.
+
+Setup, once: push the workflow, wait for the first run to finish (Actions tab), then go to
+**Settings -> Pages -> Build and deployment**, set **Source** to *Deploy from a branch* and pick
+**gh-pages**, folder **/ (root)**. The site is then at `https://<user>.github.io/<repo>/`.
+
 ## Building the engine
 
 You need Blood 0.0.27 or later (`~/.blood/bin`), clang 16 or newer with the wasm32 target,
@@ -70,6 +81,11 @@ WASI_SDK_PATH=/path/to/wasi-sdk-35.0-x86_64-linux ./build.sh
 cubiomes is compiled with `-fwrapv -ffp-contract=off`, so the wasm build is bit-exact with native
 builds. Biome tiles and all 128 stronghold positions were checked against a native build.
 
+`node tools/check-engine.mjs` fingerprints what a build generates (488 checks: tiles in all three
+dimensions, structures, strongholds, spawns and seed search, for versions from Beta 1.7 to 26.4)
+and compares it with `tools/engine-reference.json`, recorded from that verified build. CI runs it
+before publishing. After an intended change to generation, re-record with `--record`.
+
 ### Engine tests and native CLI
 
 ```sh
@@ -94,6 +110,7 @@ native/
   shim.c             C ABI over cubiomes: generator cache, relief, viability checks
   wasm_libc.c        the few libm and stdio pieces wasi-libc lacks in this build
 tools/gen_tables.c   generates web/js/data.js and engine/palette_table.blood
+tools/check-engine.mjs  checks a wasm build against tools/engine-reference.json
 web/               the static site
   js/engine*.js      worker pool and worker
   js/map.js          canvas map

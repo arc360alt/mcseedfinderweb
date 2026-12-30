@@ -1,0 +1,86 @@
+# Builds the Blood engine to WebAssembly, checks that it generates the same worlds as the verified
+# reference build, and publishes web/ to the gh-pages branch for GitHub Pages.
+#
+# No secrets needed: the job pushes with the built-in GITHUB_TOKEN, which `permissions` below
+# allows to write to this repository. One-time setup in the repository on GitHub:
+#   Settings -> Pages -> Build and deployment -> Source: "Deploy from a branch",
+#   Branch: gh-pages, folder: / (root). The branch appears after the first successful run.
+
+name: Build and publish to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:          # build and check only; nothing is published
+  workflow_dispatch:     # "Run workflow" button on the Actions tab
+
+permissions:
+  contents: write        # lets GITHUB_TOKEN push the gh-pages branch
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BLOOD_VERSION: 0.0.27
+  LLVM_VERSION: 21
+  WASI_SDK_VERSION: 35
+  WASI_SDK_SHA256: 92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang ${{ env.LLVM_VERSION }}
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh "$LLVM_VERSION"
+          echo "/usr/lib/llvm-$LLVM_VERSION/bin" >> "$GITHUB_PATH"
+
+      - name: Install wasi-sdk ${{ env.WASI_SDK_VERSION }} (wasm-ld and the WASI sysroot)
+        run: |
+          name="wasi-sdk-$WASI_SDK_VERSION.0-x86_64-linux"
+          curl -fsSL -o "$RUNNER_TEMP/wasi-sdk.tar.gz" \
+            "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-$WASI_SDK_VERSION/$name.tar.gz"
+          echo "$WASI_SDK_SHA256  $RUNNER_TEMP/wasi-sdk.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/wasi-sdk.tar.gz" -C "$RUNNER_TEMP"
+          echo "WASI_SDK_PATH=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
+          # Use wasi-sdk's linker even though lld from apt is on PATH, to match the reference build.
+          echo "WASM_LD=$RUNNER_TEMP/$name/bin/wasm-ld" >> "$GITHUB_ENV"
+
+      - name: Install Blood ${{ env.BLOOD_VERSION }}
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version "$BLOOD_VERSION"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Engine tests
+        run: |
+          blood --version
+          blood test
+          blood check
+
+      - name: Build web/engine.wasm
+        run: ./build.sh
+
+      - name: Check the engine against the reference worlds
+        run: node tools/check-engine.mjs
+
+      - name: Publish to gh-pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          site="$RUNNER_TEMP/site"
+          cp -r web "$site"
+          touch "$site/.nojekyll"   # serve files as-is, no Jekyll processing
+          cd "$site"
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publish ${GITHUB_SHA::7}"
+          # One fresh commit each time keeps the branch small (no history of old wasm builds).
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          echo "Published ${GITHUB_SHA::7} to gh-pages" >> "$GITHUB_STEP_SUMMARY"
