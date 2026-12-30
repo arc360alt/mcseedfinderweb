@@ -17,5 +17,8 @@ here; the full license texts ship next to the code they cover.
 The biome colour table (`engine/palette_table.blood`, `web/js/data.js`) is generated from
 cubiomes' `initBiomeColors` by `tools/gen_tables.c`.
 
+Local change to the vendored cubiomes: in `native/cubiomes/util.c`, Dappled Forest's map colour is
+autumn orange (`0xd8731c`) instead of green, to match the biome's orange foliage.
+
 Minecraft is a trademark of Mojang Synergies AB. Seedmap is not an official Minecraft product
 and is not approved by or associated with Mojang or Microsoft.

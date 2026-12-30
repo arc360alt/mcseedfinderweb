@@ -442,7 +442,7 @@ void initBiomeColors(unsigned char colors[256][3])
     setColor(colors, mangrove_swamp,                   0x2ccc8e); // -
     setColor(colors, cherry_grove,                     0xff91c8); // -
     setColor(colors, pale_garden,                      0x696d95); // -
-    setColor(colors, dappled_forest,                   0x4c8a33); // -
+    setColor(colors, dappled_forest,                   0xd8731c); // seedmap: autumn orange (was 0x4c8a33)
     setColor(colors, ice_caves,                        0x5b8fa8); // -
     setColor(colors, sulfur_caves,                     0x8c8a1c); // -
 }

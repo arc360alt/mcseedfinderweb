@@ -94,7 +94,7 @@ export const BIOMES = {
   184: { id: 'mangrove_swamp', color: '#2ccc8e', dim: 0 },
   185: { id: 'cherry_grove', color: '#ff91c8', dim: 0 },
   186: { id: 'pale_garden', color: '#696d95', dim: 0 },
-  187: { id: 'dappled_forest', color: '#cc6e21', dim: 0 },
+  187: { id: 'dappled_forest', color: '#d8731c', dim: 0 },
   188: { id: 'ice_caves', color: '#5b8fa8', dim: 0 },
   189: { id: 'sulfur_caves', color: '#8c8a1c', dim: 0 },
 };
