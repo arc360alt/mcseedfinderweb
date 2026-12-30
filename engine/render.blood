@@ -1,0 +1,111 @@
+/// Turns a grid of biome ids (and optional surface heights) into RGBA pixels.
+///
+/// The grid carries a one-cell border on every side so slope shading and biome outlines can look
+/// at neighbours without special-casing tile edges: a `w` x `h` tile reads a `(w + 2)` x `(h + 2)`
+/// grid.
+namespace seedmap.render
+
+/// Paint options, as bits of the `opts` word that the web worker passes.
+pub const OPT_RELIEF: u32 = 1
+pub const OPT_OUTLINE: u32 = 2
+pub const OPT_HIGHLIGHT: u32 = 4
+
+const OCEANS: [i32; 10] = [0, 10, 24, 44, 45, 46, 47, 48, 49, 50]
+
+priv fn is_ocean(id: i32) -> bool {
+    for o in OCEANS {
+        if o == id { return true }
+    }
+    false
+}
+
+priv fn rgb_of(id: i32) -> u32 {
+    if id < 0 || id > 255 { return 0x000000 }
+    seedmap.palette.BIOME_RGB[id.to_u64()]
+}
+
+priv fn to_byte(v: f32) -> u8 {
+    let c = std.num.clamp(v, 0.0, 255.0)
+    (c + 0.5).to_u64().to_u8()
+}
+
+/// Paints `w` x `h` pixels into `rgba` from a bordered grid (`ids`, `hts`, each `(w+2)*(h+2)`).
+/// `cell` is the size of one cell in blocks. `mask` is 256 bytes; with `OPT_HIGHLIGHT`, biomes whose
+/// byte is 0 fade back so the selected ones stand out.
+pub fn paint(ids: [i32], hts: [f32], has_hts: bool, w: u64, h: u64, cell: f32, opts: u32, mask: [u8], mut rgba: [u8]) {
+    let gw = w + 2
+    let relief = has_hts && (opts & OPT_RELIEF) != 0
+    let outline = (opts & OPT_OUTLINE) != 0
+    let highlight = (opts & OPT_HIGHLIGHT) != 0 && mask.len() >= 256
+    // Steeper per-block slope reads the same at every zoom level.
+    let slope_k: f32 = 2.2 / std.num.max(cell, 1.0)
+    for z in 0..h {
+        for x in 0..w {
+            let gi = (z + 1) * gw + (x + 1)
+            let id = ids[gi]
+            let c = rgb_of(id)
+            let r = ((c >> 16) & 0xFF).to_f32()
+            let g = ((c >> 8) & 0xFF).to_f32()
+            let b = (c & 0xFF).to_f32()
+            let f: f32 = 1.0
+            if relief {
+                let hc = hts[gi]
+                let dx = hts[gi - 1] - hts[gi + 1]
+                let dz = hts[gi - gw] - hts[gi + gw]
+                // Light from the north-west, like a printed relief map.
+                let lit = (dx + dz) * slope_k
+                f = 1.0 + std.num.clamp(lit, -0.45, 0.4)
+                if is_ocean(id) {
+                    // Deeper water reads darker.
+                    let depth = std.num.clamp((63.0 - hc) / 50.0, 0.0, 1.0)
+                    f = f * (1.0 - 0.35 * depth)
+                } else if hc > 140.0 {
+                    // Snow-capped heights lift toward white.
+                    let t = std.num.clamp((hc - 140.0) / 120.0, 0.0, 0.5)
+                    r = r + (255.0 - r) * t
+                    g = g + (255.0 - g) * t
+                    b = b + (255.0 - b) * t
+                }
+            }
+            if outline {
+                let right = ids[gi + 1]
+                let down = ids[gi + gw]
+                if right != id || down != id { f = f * 0.72 }
+            }
+            if highlight && id >= 0 && id <= 255 && mask[id.to_u64()] == 0 {
+                let l = 0.3 * r + 0.59 * g + 0.11 * b
+                r = l * 0.55 + 18.0
+                g = l * 0.55 + 18.0
+                b = l * 0.55 + 22.0
+            }
+            let o = (z * w + x) * 4
+            rgba[o] = to_byte(r * f)
+            rgba[o + 1] = to_byte(g * f)
+            rgba[o + 2] = to_byte(b * f)
+            rgba[o + 3] = 255
+        }
+    }
+}
+
+test "plain painting uses the cubiomes palette" {
+    // 1x1 tile of plains inside a 3x3 grid.
+    let ids: Vec<i32> = Vec.filled(9, 1)
+    let hts: Vec<f32> = Vec.filled(9, 64.0)
+    let px: Vec<u8> = Vec.filled(4, 0)
+    let none: Vec<u8> = []
+    paint(ids, hts, false, 1, 1, 4.0, 0, none, mut px)
+    assert px[0] == 0x8d
+    assert px[1] == 0xb3
+    assert px[2] == 0x60
+    assert px[3] == 255
+}
+
+test "highlight fades unselected biomes" {
+    let ids: Vec<i32> = Vec.filled(9, 1)
+    let hts: Vec<f32> = Vec.filled(9, 64.0)
+    let px: Vec<u8> = Vec.filled(4, 0)
+    let mask: Vec<u8> = Vec.filled(256, 0)
+    paint(ids, hts, false, 1, 1, 4.0, OPT_HIGHLIGHT, mask, mut px)
+    assert px[0] == px[1]
+    assert px[0] < 0x8d
+}

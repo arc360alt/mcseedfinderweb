@@ -1,0 +1,121 @@
+/// The seed finder: checks a batch of seeds against a list of conditions.
+///
+/// Conditions arrive from the web worker as flat `i32` records of `RECORD` words:
+/// `[kind, id, cx, cz, radius, count, y, dim]`. The finder runs the cheapest tests first and
+/// drops a seed at the first test it fails, so expensive biome sampling only runs on seeds that
+/// already have the wanted structures.
+namespace seedmap.finder
+
+pub const RECORD: u64 = 8
+
+/// At least `count` structures of type `id` within `radius` of (cx, cz).
+pub const KIND_STRUCTURE: i32 = 1
+/// Biome `id` somewhere within `radius` of (cx, cz) at height `y` in dimension `dim`.
+pub const KIND_BIOME: i32 = 2
+/// Biome `id` nowhere within `radius` of (cx, cz).
+pub const KIND_NO_BIOME: i32 = 3
+/// The chunk holding block (cx, cz) is a slime chunk.
+pub const KIND_SLIME: i32 = 4
+/// The world spawn lands in biome `id`.
+pub const KIND_SPAWN_BIOME: i32 = 5
+
+/// How seeds are drawn: `start + i`, or a SplitMix64 scramble of it (good random coverage).
+pub const MODE_SEQUENTIAL: u32 = 0
+pub const MODE_RANDOM: u32 = 1
+
+priv fn field(crit: [i32], r: u64, k: u64) -> i32 { crit[r * RECORD + k] }
+
+priv fn seed_at(start: i64, i: u64, mode: u32) -> i64 {
+    let n = start.cast_unsigned().wrapping_add(i)
+    if mode == MODE_RANDOM { seedmap.java.splitmix(n).cast_signed() } else { n.cast_signed() }
+}
+
+/// Whether `seed` meets every condition. `buf` is scratch for biome sampling (129 * 129 cells).
+pub fn matches(mc: i32, flags: u32, seed: i64, crit: [i32], mut buf: [i32]) -> bool needs { seedmap.Cub } {
+    let n = crit.len() / RECORD
+    // 1. Slime chunks: a few multiplications.
+    for r in 0..n {
+        if field(crit, r, 0) == KIND_SLIME {
+            let cx = seedmap.world.div_floor(field(crit, r, 2), 16)
+            let cz = seedmap.world.div_floor(field(crit, r, 3), 16)
+            if !seedmap.java.is_slime_chunk(seed, cx, cz) { return false }
+        }
+    }
+    // 2. Structure placement alone (no biome check) rules most seeds out cheaply.
+    for r in 0..n {
+        if field(crit, r, 0) == KIND_STRUCTURE {
+            let need = std.num.max(field(crit, r, 5), 1)
+            if seedmap.world.count_near(field(crit, r, 1), mc, flags, seed, field(crit, r, 2), field(crit, r, 3), field(crit, r, 4), need, false) < need { return false }
+        }
+    }
+    // 3. The same structures, now verified against biomes and terrain.
+    for r in 0..n {
+        if field(crit, r, 0) == KIND_STRUCTURE {
+            let need = std.num.max(field(crit, r, 5), 1)
+            if seedmap.world.count_near(field(crit, r, 1), mc, flags, seed, field(crit, r, 2), field(crit, r, 3), field(crit, r, 4), need, true) < need { return false }
+        }
+    }
+    // 4. Spawn biome.
+    for r in 0..n {
+        if field(crit, r, 0) == KIND_SPAWN_BIOME {
+            let p: [i32; 2] = [0, 0]
+            if seedmap.Cub.spawn(mc, flags, seed, 0, mut p) == 0 { return false }
+            if seedmap.Cub.biome_at(mc, flags, seed, 0, p[0], 63, p[1]) != field(crit, r, 1) { return false }
+        }
+    }
+    // 5. Biome sampling, the most expensive test.
+    for r in 0..n {
+        let kind = field(crit, r, 0)
+        if kind == KIND_BIOME || kind == KIND_NO_BIOME {
+            let found = seedmap.world.biome_near(field(crit, r, 1), mc, flags, seed, field(crit, r, 7), field(crit, r, 2), field(crit, r, 3), field(crit, r, 4), field(crit, r, 6), mut buf)
+            if found != (kind == KIND_BIOME) { return false }
+        }
+    }
+    true
+}
+
+/// Checks `count` seeds from `start` (drawn by `mode`) and writes the matching ones into `out`.
+/// Returns how many matched; stops early once `out` is full. `buf` is biome scratch.
+pub fn search(mc: i32, flags: u32, start: i64, count: u32, mode: u32, crit: [i32], mut out: [i64], mut buf: [i32]) -> u32 needs { seedmap.Cub } {
+    let found: u32 = 0
+    let cap = out.len()
+    for i in 0..count.to_u64() {
+        if found.to_u64() >= cap { break }
+        let seed = seed_at(start, i, mode)
+        if matches(mc, flags, seed, crit, mut buf) {
+            out[found.to_u64()] = seed
+            found += 1
+        }
+    }
+    found
+}
+
+test "a village and a plains biome near spawn" {
+    provide { seedmap.Cub } {
+        let crit: Vec<i32> = [
+            KIND_STRUCTURE, 5, 0, 0, 512, 1, 0, 0,
+            KIND_BIOME, 1, 0, 0, 512, 0, 64, 0,
+        ]
+        let out: Vec<i64> = Vec.filled(16, 0)
+        let buf: Vec<i32> = Vec.filled(129 * 129, 0)
+        let n = search(33, 0, 0, 40, MODE_SEQUENTIAL, crit, mut out, mut buf)
+        assert n > 0
+        // Every reported seed really has a village within 512 blocks.
+        for i in 0..n.to_u64() {
+            assert seedmap.world.count_near(5, 33, 0, out[i], 0, 0, 512, 1, true) >= 1
+        }
+    }
+}
+
+test "impossible conditions find nothing" {
+    provide { seedmap.Cub } {
+        // A mushroom field and no ocean within 64 blocks cannot both hold.
+        let crit: Vec<i32> = [
+            KIND_BIOME, 14, 0, 0, 64, 0, 64, 0,
+            KIND_NO_BIOME, 14, 0, 0, 64, 0, 64, 0,
+        ]
+        let out: Vec<i64> = Vec.filled(4, 0)
+        let buf: Vec<i32> = Vec.filled(129 * 129, 0)
+        assert search(33, 0, 1, 20, MODE_RANDOM, crit, mut out, mut buf) == 0
+    }
+}

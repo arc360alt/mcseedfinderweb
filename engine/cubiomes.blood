@@ -1,0 +1,15 @@
+/// The C functions in `native/shim.c`, which wrap cubiomes. A `[T]` passes the pointer and the
+/// length, in that order. Coordinates are `i32` because cubiomes works in `int`.
+namespace seedmap
+
+pub extern service Cub {
+    fn newest_mc() -> i32 = "sf_newest_mc"
+    fn gen(mc: i32, flags: u32, seed: i64, dim: i32, scale: i32, x: i32, z: i32, w: i32, h: i32, y: i32, mut out: [i32]) -> i32 = "sf_gen"
+    fn gen_relief(mc: i32, flags: u32, seed: i64, dim: i32, scale: i32, x: i32, z: i32, w: i32, h: i32, y: i32, mut out: [i32], mut hts: [f32]) -> i32 = "sf_gen_relief"
+    fn biome_at(mc: i32, flags: u32, seed: i64, dim: i32, x: i32, y: i32, z: i32) -> i32 = "sf_biome_at"
+    fn struct_config(stype: i32, mc: i32, mut out: [i32]) -> i32 = "sf_struct_config"
+    fn struct_pos(stype: i32, mc: i32, seed: i64, rx: i32, rz: i32, mut out: [i32]) -> i32 = "sf_struct_pos"
+    fn viable(stype: i32, mc: i32, flags: u32, seed: i64, x: i32, z: i32) -> i32 = "sf_viable"
+    fn spawn(mc: i32, flags: u32, seed: i64, exact: i32, mut out: [i32]) -> i32 = "sf_spawn"
+    fn strongholds(mc: i32, flags: u32, seed: i64, max: i32, mut out: [i32]) -> i32 = "sf_strongholds"
+}

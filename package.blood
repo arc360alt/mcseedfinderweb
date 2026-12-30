@@ -1,0 +1,26 @@
+/// Seedmap: a Minecraft seed map and seed finder engine written in Blood.
+/// Biome generation comes from cubiomes (MIT, see THIRD-PARTY-NOTICES.md) through `native/shim.c`.
+Package {
+    name: "seedmap"
+    version: "0.1.0"
+    src: "engine"
+    entry: "seedmap.cli.main"
+    ffi: Ffi {
+        symbols: ["sf_*", "sm_*"]
+        common: Link {
+            c_sources: [
+                "native/shim.c"
+                "native/wasm_libc.c"
+                "native/cubiomes/noise.c"
+                "native/cubiomes/biomes.c"
+                "native/cubiomes/layers.c"
+                "native/cubiomes/biomenoise.c"
+                "native/cubiomes/generator.c"
+                "native/cubiomes/finders.c"
+                "native/cubiomes/util.c"
+            ]
+            include_dirs: ["native"]
+            c_flags: ["-O3", "-fwrapv", "-ffp-contract=off", "-w"]
+        }
+    }
+}

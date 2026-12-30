@@ -1,0 +1,107 @@
+/// The WebAssembly ABI that `web/js/engine-worker.js` calls. A `[T]` crosses as a pointer and a
+/// length; JS allocates them with `blood_alloc`. Seeds are `i64` (BigInt on the JS side).
+namespace seedmap.exports
+
+@export("sm_newest_mc")
+pub fn sm_newest_mc() -> i32 {
+    provide { seedmap.Cub } { seedmap.Cub.newest_mc() }
+}
+
+@export("sm_tile")
+pub fn sm_tile(mc: i32, flags: u32, seed: i64, dim: i32, scale: i32, x: i32, z: i32, w: i32, h: i32, y: i32, opts: u32, mask: [u8], mut ids: [i32], mut hts: [f32], mut rgba: [u8]) -> i32 {
+    provide { seedmap.Cub } {
+        seedmap.world.tile(mc, flags, seed, dim, scale, x, z, w, h, y, opts, mask, mut ids, mut hts, mut rgba)
+    }
+}
+
+@export("sm_biome_at")
+pub fn sm_biome_at(mc: i32, flags: u32, seed: i64, dim: i32, x: i32, y: i32, z: i32) -> i32 {
+    provide { seedmap.Cub } { seedmap.Cub.biome_at(mc, flags, seed, dim, x, y, z) }
+}
+
+@export("sm_structures")
+pub fn sm_structures(stype: i32, mc: i32, flags: u32, seed: i64, x0: i32, z0: i32, x1: i32, z1: i32, check: u32, mut out: [i32]) -> i32 {
+    provide { seedmap.Cub } {
+        seedmap.world.scan(stype, mc, flags, seed, x0, z0, x1, z1, check != 0, mut out)
+    }
+}
+
+@export("sm_spawn")
+pub fn sm_spawn(mc: i32, flags: u32, seed: i64, exact: u32, mut out: [i32]) -> i32 {
+    provide { seedmap.Cub } { seedmap.Cub.spawn(mc, flags, seed, if exact != 0 { 1 } else { 0 }, mut out) }
+}
+
+@export("sm_strongholds")
+pub fn sm_strongholds(mc: i32, flags: u32, seed: i64, max: i32, mut out: [i32]) -> i32 {
+    provide { seedmap.Cub } { seedmap.Cub.strongholds(mc, flags, seed, max, mut out) }
+}
+
+/// Slime chunks in a `w` x `h` chunk window starting at chunk (cx, cz): one byte per chunk.
+@export("sm_slime")
+pub fn sm_slime(seed: i64, cx: i32, cz: i32, w: i32, h: i32, mut out: [u8]) -> i32 {
+    if w <= 0 || h <= 0 || out.len() < w.to_u64() * h.to_u64() { return -1 }
+    for j in 0..h {
+        for i in 0..w {
+            out[(j * w + i).to_u64()] = if seedmap.java.is_slime_chunk(seed, cx + i, cz + j) { 1 } else { 0 }
+        }
+    }
+    0
+}
+
+/// The world seed for typed seed text, written into `out[0]`. Returns 0 for empty text.
+@export("sm_seed_from_text")
+pub fn sm_seed_from_text(text: [u8], mut out: [i64]) -> i32 {
+    if out.len() < 1 { return -1 }
+    let s = std.text.from_utf8_slice(text) ?? return -2
+    if seedmap.java.seed_from_text(s) is .Some(v) {
+        out[0] = v
+        1
+    } else {
+        0
+    }
+}
+
+@export("sm_find")
+pub fn sm_find(mc: i32, flags: u32, start: i64, count: u32, mode: u32, crit: [i32], mut out: [i64], mut buf: [i32]) -> u32 {
+    provide { seedmap.Cub } {
+        seedmap.finder.search(mc, flags, start, count, mode, crit, mut out, mut buf)
+    }
+}
+
+/// Keep-alive anchor: a cdylib rooted here closes over every export.
+@export("sm_root")
+pub fn sm_root(flag: u32) -> u32 {
+    if flag == 0x534d_4150 {
+        let none: [u8; 1] = [0]
+        let px: [u8; 1] = [0]
+        let i32s: [i32; 2] = [0, 0]
+        let crit: [i32; 1] = [0]
+        let f32s: [f32; 1] = [0.0]
+        let i64s: [i64; 1] = [0]
+        let _ = sm_newest_mc()
+        let _ = sm_tile(0, 0, 0, 0, 4, 0, 0, 0, 0, 64, 0, none, mut i32s, mut f32s, mut px)
+        let _ = sm_biome_at(0, 0, 0, 0, 0, 0, 0)
+        let _ = sm_structures(0, 0, 0, 0, 0, 0, 0, 0, 0, mut i32s)
+        let _ = sm_spawn(0, 0, 0, 0, mut i32s)
+        let _ = sm_strongholds(0, 0, 0, 0, mut i32s)
+        let _ = sm_slime(0, 0, 0, 0, 0, mut none)
+        let _ = sm_seed_from_text(none, mut i64s)
+        let _ = sm_find(0, 0, 0, 0, 0, crit, mut i64s, mut i32s)
+    }
+    0x534d_4150
+}
+
+test "text seeds come through the export" {
+    let out: [i64; 1] = [0]
+    assert sm_seed_from_text(std.bytes.of_str("hello"), mut out) == 1
+    assert out[0] == 99162322
+    assert sm_seed_from_text(std.bytes.of_str("   "), mut out) == 0
+}
+
+test "slime export matches the java module" {
+    let out: Vec<u8> = Vec.filled(256, 0)
+    assert sm_slime(12345, -8, -8, 16, 16, mut out) == 0
+    let n: u64 = 0
+    for b in out { n += b.to_u64() }
+    assert n == 23
+}

@@ -1,0 +1,9 @@
+namespace seedmap.cli
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    provide { seedmap.Cub } {
+        let ids: Vec<i32> = Vec.filled(16, 0)
+        let rc = seedmap.Cub.gen(33, 0, 12345, 0, 4, 0, 0, 4, 4, 64, mut ids)
+        std.sys.Stdio.write_out("rc $rc first ${ids[0]} newest ${seedmap.Cub.newest_mc()}\n")?
+    }
+}

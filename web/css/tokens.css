@@ -1,0 +1,173 @@
+/*
+ * Material 3 Expressive system tokens.
+ *
+ * Values come from Google's own token sources:
+ *  - shape:      material-components-android  shape/res/values/tokens.xml  (m3_sys_shape_corner_value_*)
+ *  - motion:     material-components-android  motion/res/values/tokens.xml (m3_sys_motion_expressive_spring_*)
+ *  - typography: androidx compose material3   tokens/TypeScaleTokens.kt     (incl. *Emphasized*)
+ *  - elevation:  M3 elevation levels 0-5
+ * Colour roles (--md-sys-color-*) are written at runtime by js/theme.js from
+ * @material/material-color-utilities using the 2025 colour spec.
+ */
+
+:root {
+  /* ---------- Shape: corner radius scale ---------- */
+  --md-sys-shape-corner-none: 0px;
+  --md-sys-shape-corner-extra-small: 4px;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-large-increased: 20px;
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-extra-large-increased: 32px;
+  --md-sys-shape-corner-extra-extra-large: 48px;
+  --md-sys-shape-corner-full: 9999px;
+
+  /* ---------- Spacing (MeasurementTokens) ---------- */
+  --md-space-50: 4px;
+  --md-space-100: 8px;
+  --md-space-150: 12px;
+  --md-space-200: 16px;
+  --md-space-300: 24px;
+  --md-space-400: 32px;
+
+  /* ---------- Motion: expressive spring tokens ----------
+   * damping / stiffness pairs, exactly as published. js/spring.js turns each
+   * pair into a CSS linear() easing plus a settle duration, written to
+   * --md-spring-<name> and --md-spring-<name>-duration on :root.
+   */
+  --md-sys-motion-expressive-fast-spatial-damping: 0.6;
+  --md-sys-motion-expressive-fast-spatial-stiffness: 800;
+  --md-sys-motion-expressive-default-spatial-damping: 0.8;
+  --md-sys-motion-expressive-default-spatial-stiffness: 380;
+  --md-sys-motion-expressive-slow-spatial-damping: 0.8;
+  --md-sys-motion-expressive-slow-spatial-stiffness: 200;
+  --md-sys-motion-expressive-fast-effects-damping: 1;
+  --md-sys-motion-expressive-fast-effects-stiffness: 3800;
+  --md-sys-motion-expressive-default-effects-damping: 1;
+  --md-sys-motion-expressive-default-effects-stiffness: 1600;
+  --md-sys-motion-expressive-slow-effects-damping: 1;
+  --md-sys-motion-expressive-slow-effects-stiffness: 800;
+
+  /* Fallbacks until spring.js has run (and for reduced motion). */
+  --md-spring-fast-spatial: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --md-spring-fast-spatial-duration: 350ms;
+  --md-spring-default-spatial: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --md-spring-default-spatial-duration: 500ms;
+  --md-spring-slow-spatial: cubic-bezier(0.34, 1.26, 0.64, 1);
+  --md-spring-slow-spatial-duration: 650ms;
+  --md-spring-fast-effects: cubic-bezier(0.2, 0, 0, 1);
+  --md-spring-fast-effects-duration: 150ms;
+  --md-spring-default-effects: cubic-bezier(0.2, 0, 0, 1);
+  --md-spring-default-effects-duration: 200ms;
+  --md-spring-slow-effects: cubic-bezier(0.2, 0, 0, 1);
+  --md-spring-slow-effects-duration: 300ms;
+
+  /* ---------- Typography ---------- */
+  --md-ref-typeface-brand: 'Google Sans Flex', 'Google Sans', 'Roboto Flex', Roboto, system-ui, sans-serif;
+  --md-ref-typeface-plain: 'Google Sans Flex', 'Google Sans Text', 'Roboto Flex', Roboto, system-ui, sans-serif;
+  --md-ref-typeface-mono: 'Google Sans Code', ui-monospace, 'JetBrains Mono', 'Cascadia Code', monospace;
+
+  --md-sys-typescale-display-large: 400 57px/64px var(--md-ref-typeface-brand);
+  --md-sys-typescale-display-medium: 400 45px/52px var(--md-ref-typeface-brand);
+  --md-sys-typescale-display-small: 400 36px/44px var(--md-ref-typeface-brand);
+  --md-sys-typescale-headline-large: 400 32px/40px var(--md-ref-typeface-brand);
+  --md-sys-typescale-headline-medium: 400 28px/36px var(--md-ref-typeface-brand);
+  --md-sys-typescale-headline-small: 400 24px/32px var(--md-ref-typeface-brand);
+  --md-sys-typescale-title-large: 400 22px/28px var(--md-ref-typeface-brand);
+  --md-sys-typescale-title-medium: 500 16px/24px var(--md-ref-typeface-plain);
+  --md-sys-typescale-title-small: 500 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-body-large: 400 16px/24px var(--md-ref-typeface-plain);
+  --md-sys-typescale-body-medium: 400 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-body-small: 400 12px/16px var(--md-ref-typeface-plain);
+  --md-sys-typescale-label-large: 500 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-label-medium: 500 12px/16px var(--md-ref-typeface-plain);
+  --md-sys-typescale-label-small: 500 11px/16px var(--md-ref-typeface-plain);
+
+  /* Emphasized (M3 Expressive): same metrics, heavier weights. */
+  --md-sys-typescale-emphasized-display-large: 500 57px/64px var(--md-ref-typeface-brand);
+  --md-sys-typescale-emphasized-display-medium: 500 45px/52px var(--md-ref-typeface-brand);
+  --md-sys-typescale-emphasized-display-small: 500 36px/44px var(--md-ref-typeface-brand);
+  --md-sys-typescale-emphasized-headline-large: 500 32px/40px var(--md-ref-typeface-brand);
+  --md-sys-typescale-emphasized-headline-medium: 500 28px/36px var(--md-ref-typeface-brand);
+  --md-sys-typescale-emphasized-headline-small: 500 24px/32px var(--md-ref-typeface-brand);
+  --md-sys-typescale-emphasized-title-large: 500 22px/28px var(--md-ref-typeface-brand);
+  --md-sys-typescale-emphasized-title-medium: 700 16px/24px var(--md-ref-typeface-plain);
+  --md-sys-typescale-emphasized-title-small: 700 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-emphasized-body-large: 500 16px/24px var(--md-ref-typeface-plain);
+  --md-sys-typescale-emphasized-body-medium: 500 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-emphasized-body-small: 500 12px/16px var(--md-ref-typeface-plain);
+  --md-sys-typescale-emphasized-label-large: 700 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-emphasized-label-medium: 700 12px/16px var(--md-ref-typeface-plain);
+  --md-sys-typescale-emphasized-label-small: 700 11px/16px var(--md-ref-typeface-plain);
+
+  --md-tracking-display-large: -0.25px;
+  --md-tracking-title-medium: 0.15px;
+  --md-tracking-title-small: 0.1px;
+  --md-tracking-body-large: 0.5px;
+  --md-tracking-body-medium: 0.25px;
+  --md-tracking-body-small: 0.4px;
+  --md-tracking-label-large: 0.1px;
+  --md-tracking-label-medium: 0.5px;
+  --md-tracking-label-small: 0.5px;
+
+  /* ---------- Elevation (shadow colour from --md-sys-color-shadow) ---------- */
+  --md-elevation-0: none;
+  --md-elevation-1: 0 1px 2px 0 rgb(var(--md-shadow-rgb) / 0.30), 0 1px 3px 1px rgb(var(--md-shadow-rgb) / 0.15);
+  --md-elevation-2: 0 1px 2px 0 rgb(var(--md-shadow-rgb) / 0.30), 0 2px 6px 2px rgb(var(--md-shadow-rgb) / 0.15);
+  --md-elevation-3: 0 1px 3px 0 rgb(var(--md-shadow-rgb) / 0.30), 0 4px 8px 3px rgb(var(--md-shadow-rgb) / 0.15);
+  --md-elevation-4: 0 2px 3px 0 rgb(var(--md-shadow-rgb) / 0.30), 0 6px 10px 4px rgb(var(--md-shadow-rgb) / 0.15);
+  --md-elevation-5: 0 4px 4px 0 rgb(var(--md-shadow-rgb) / 0.30), 0 8px 12px 6px rgb(var(--md-shadow-rgb) / 0.15);
+  --md-shadow-rgb: 0 0 0;
+
+  /* ---------- State layers ---------- */
+  --md-state-hover: 0.08;
+  --md-state-focus: 0.10;
+  --md-state-pressed: 0.10;
+  --md-state-dragged: 0.16;
+  --md-state-disabled-container: 0.10;
+  --md-state-disabled-content: 0.38;
+
+  /* ---------- Baseline palette until theme.js runs (2025 spec, source #3d8b37) ---------- */
+  --md-sys-color-primary: #2f6a2a;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #b1f2a3;
+  --md-sys-color-on-primary-container: #0a5212;
+  --md-sys-color-secondary: #53634e;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #d6e8cd;
+  --md-sys-color-on-secondary-container: #3c4b38;
+  --md-sys-color-tertiary: #386568;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #bcebee;
+  --md-sys-color-on-tertiary-container: #1f4d50;
+  --md-sys-color-error: #ba1a1a;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #ffdad6;
+  --md-sys-color-on-error-container: #93000a;
+  --md-sys-color-surface: #f7fbf0;
+  --md-sys-color-surface-dim: #d7dbd1;
+  --md-sys-color-surface-bright: #f7fbf0;
+  --md-sys-color-surface-container-lowest: #ffffff;
+  --md-sys-color-surface-container-low: #f1f5ea;
+  --md-sys-color-surface-container: #ebefe4;
+  --md-sys-color-surface-container-high: #e5e9df;
+  --md-sys-color-surface-container-highest: #e0e4d9;
+  --md-sys-color-on-surface: #181d16;
+  --md-sys-color-on-surface-variant: #42493f;
+  --md-sys-color-outline: #72796e;
+  --md-sys-color-outline-variant: #c2c8bc;
+  --md-sys-color-inverse-surface: #2d322a;
+  --md-sys-color-inverse-on-surface: #eef2e7;
+  --md-sys-color-inverse-primary: #96d589;
+  --md-sys-color-shadow: #000000;
+  --md-sys-color-scrim: #000000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --md-spring-fast-spatial-duration: 1ms;
+    --md-spring-default-spatial-duration: 1ms;
+    --md-spring-slow-spatial-duration: 1ms;
+  }
+}

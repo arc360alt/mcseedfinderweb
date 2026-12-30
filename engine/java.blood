@@ -1,0 +1,135 @@
+/// Java-compatible seed math: how Minecraft turns typed text into a world seed, `java.util.Random`
+/// for slime chunks, and a SplitMix64 scrambler for the seed finder's random walk.
+namespace seedmap.java
+
+const MULT: u64 = 0x5DEECE66D
+const MASK48: u64 = 0xFFFF_FFFF_FFFF
+
+/// `String.hashCode()` over the UTF-16 code units of `s`, as Java computes it.
+@overflow(wrap)
+pub fn string_hash(s: str) -> i32 {
+    let h: i32 = 0
+    for c in s.chars() {
+        let u: u32 = c
+        if u >= 0x10000 {
+            let v = u - 0x10000
+            let hi = (0xD800 + (v >> 10)).to_i32()
+            let lo = (0xDC00 + (v & 0x3FF)).to_i32()
+            h = h * 31 + hi
+            h = h * 31 + lo
+        } else {
+            h = h * 31 + u.to_i32()
+        }
+    }
+    h
+}
+
+/// The seed Minecraft uses for the text typed into the world seed box: a decimal `long` is used
+/// as is, anything else is hashed. Empty text has no fixed seed, so it returns `.None`.
+pub fn seed_from_text(text: str) -> Option<i64> {
+    let t = text.trim()
+    if t.is_empty() { return .None }
+    if t.len() <= 20 && is_decimal(t) {
+        if (try std.num.parse_i64(t)).ok() is .Some(v) { return .Some(v) }
+    }
+    .Some(string_hash(t).to_i64())
+}
+
+priv fn is_decimal(t: str) -> bool {
+    for i in 0..t.len() {
+        let b = t.byte(i)
+        if b == '-' && i == 0 && t.len() > 1 { continue }
+        if b < '0' || b > '9' { return false }
+    }
+    true
+}
+
+/// `new Random(seed)`: the scrambled 48-bit state.
+pub fn random_init(seed: i64) -> u64 {
+    (seed.cast_unsigned() ^ MULT) & MASK48
+}
+
+/// `Random.next(bits)`: advances `state` and returns the top `bits` bits.
+@overflow(wrap)
+pub fn random_next(mut state: u64, bits: u32) -> i32 {
+    state = (state * MULT + 0xB) & MASK48
+    let r = state >> (48 - bits).to_u64()
+    // Java narrows to int, keeping the sign of bit 31.
+    (r & 0xFFFF_FFFF).to_u32().cast_signed()
+}
+
+/// `Random.nextInt(bound)` for a positive bound.
+@overflow(wrap)
+pub fn random_next_int(mut state: u64, bound: i32) -> i32 {
+    if (bound & (0 - bound)) == bound {
+        let r = random_next(mut state, 31).to_i64()
+        return ((bound.to_i64() * r) >> 31).to_i32()
+    }
+    loop {
+        let bits = random_next(mut state, 31)
+        let val = bits % bound
+        if bits - val + (bound - 1) >= 0 { break val }
+    }
+}
+
+/// Whether chunk (cx, cz) is a slime chunk for `seed`, matching `SharedSeedRandom.seedSlimeChunk`.
+@overflow(wrap)
+pub fn is_slime_chunk(seed: i64, cx: i32, cz: i32) -> bool {
+    let a = (cx * cx * 0x4c1906).to_i64()
+    let b = (cx * 0x5ac0db).to_i64()
+    let c = (cz * cz).to_i64() * 0x4307a7
+    let d = (cz * 0x5f24f).to_i64()
+    let s = (seed + a + b + c + d) ^ 0x3ad8025f
+    let st = random_init(s)
+    random_next_int(mut st, 10) == 0
+}
+
+/// SplitMix64: turns a counter into a well-spread 64-bit seed.
+@overflow(wrap)
+pub fn splitmix(x: u64) -> u64 {
+    let z = x + 0x9E37_79B9_7F4A_7C15
+    z = (z ^ (z >> 30)) * 0xBF58_476D_1CE4_E5B9
+    z = (z ^ (z >> 27)) * 0x94D0_49BB_1331_11EB
+    z ^ (z >> 31)
+}
+
+test "text seeds hash like Java" {
+    assert string_hash("") == 0
+    assert string_hash("a") == 97
+    assert string_hash("hello") == 99162322
+    assert string_hash("Minecraft") == -1595926131
+    assert string_hash("🎉x") == 54971211
+    assert seed_from_text("12345") == .Some(12345)
+    assert seed_from_text("  -7 ") == .Some(-7)
+    assert seed_from_text("hello") == .Some(99162322)
+    assert seed_from_text("") == .None
+    // Longer than a long: Java falls back to hashing.
+    assert seed_from_text("99999999999999999999") == .Some(string_hash("99999999999999999999").to_i64())
+}
+
+test "java random matches the JDK" {
+    // new Random(0).nextInt(10) == 0, new Random(42).nextInt(10) == 0, new Random(1).nextInt(10) == 5
+    let a = random_init(0)
+    assert random_next_int(mut a, 10) == 0
+    let b = random_init(42)
+    assert random_next_int(mut b, 10) == 0
+    let c = random_init(1)
+    assert random_next_int(mut c, 10) == 5
+    // new Random(0).nextInt() == -1155484576
+    let d = random_init(0)
+    assert random_next(mut d, 32) == -1155484576
+    let e = random_init(7)
+    assert random_next_int(mut e, 16) == 11
+}
+
+test "slime chunks match the JDK" {
+    let n: u64 = 0
+    for x in 0..16 {
+        for z in 0..16 {
+            if is_slime_chunk(12345, x.to_i32() - 8, z.to_i32() - 8) { n += 1 }
+        }
+    }
+    assert n == 23
+    assert is_slime_chunk(12345, -8, -7)
+    assert is_slime_chunk(12345, -5, 2)
+}

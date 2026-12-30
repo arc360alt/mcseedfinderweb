@@ -1,0 +1,147 @@
+/// World queries built on the cubiomes shim: map tiles, structure scans and spawn.
+namespace seedmap.world
+
+/// Generates and paints one map tile. `x`, `z`, `w`, `h` are in cells of `scale` blocks. `ids`
+/// and `hts` are scratch of at least `(w + 2) * (h + 2)`; `rgba` takes `w * h * 4` bytes.
+/// Returns 0 on success, 1 when the map has no relief for this version or scale, < 0 on error.
+pub fn tile(mc: i32, flags: u32, seed: i64, dim: i32, scale: i32, x: i32, z: i32, w: i32, h: i32, y: i32, opts: u32, mask: [u8], mut ids: [i32], mut hts: [f32], mut rgba: [u8]) -> i32 needs { seedmap.Cub } {
+    if w <= 0 || h <= 0 || scale <= 0 { return -10 }
+    let gw = w + 2
+    let gh = h + 2
+    let cells = gw.to_u64() * gh.to_u64()
+    if ids.len() < cells || hts.len() < cells || rgba.len() < w.to_u64() * h.to_u64() * 4 { return -11 }
+    let want_relief = (opts & seedmap.render.OPT_RELIEF) != 0
+    let rc = if want_relief {
+        seedmap.Cub.gen_relief(mc, flags, seed, dim, scale, x - 1, z - 1, gw, gh, y, mut ids, mut hts)
+    } else {
+        seedmap.Cub.gen(mc, flags, seed, dim, scale, x - 1, z - 1, gw, gh, y, mut ids)
+    }
+    if rc < 0 { return rc }
+    let has_hts = want_relief && rc == 0
+    seedmap.render.paint(ids, hts, has_hts, w.to_u64(), h.to_u64(), scale.to_f32(), opts, mask, mut rgba)
+    if want_relief && !has_hts { 1 } else { 0 }
+}
+
+/// Floor division for block-to-region maths (cubiomes regions start at 0 and run negative too).
+pub fn div_floor(a: i32, b: i32) -> i32 {
+    let q = a / b
+    if (a % b != 0) && ((a < 0) != (b < 0)) { q - 1 } else { q }
+}
+
+/// Finds structures of type `stype` whose position falls in `[x0, x1) x [z0, z1)` (blocks).
+/// With `check`, each attempt is verified against biomes and terrain (slower, exact).
+/// Writes `x, z` pairs into `out` and returns how many it found (stops when `out` is full).
+pub fn scan(stype: i32, mc: i32, flags: u32, seed: i64, x0: i32, z0: i32, x1: i32, z1: i32, check: bool, mut out: [i32]) -> i32 needs { seedmap.Cub } {
+    let cfg: [i32; 3] = [0, 0, 0]
+    if seedmap.Cub.struct_config(stype, mc, mut cfg) == 0 { return 0 }
+    let rb = cfg[0] * 16
+    if rb <= 0 { return 0 }
+    let rx0 = div_floor(x0, rb)
+    let rz0 = div_floor(z0, rb)
+    let rx1 = div_floor(x1 - 1, rb)
+    let rz1 = div_floor(z1 - 1, rb)
+    let cap = (out.len() / 2).to_i32()
+    let n: i32 = 0
+    let p: [i32; 2] = [0, 0]
+    for rz in rz0..=rz1 {
+        for rx in rx0..=rx1 {
+            if n >= cap { return n }
+            if seedmap.Cub.struct_pos(stype, mc, seed, rx, rz, mut p) == 0 { continue }
+            let px = p[0]
+            let pz = p[1]
+            if px < x0 || px >= x1 || pz < z0 || pz >= z1 { continue }
+            if check && seedmap.Cub.viable(stype, mc, flags, seed, px, pz) == 0 { continue }
+            let o = (n * 2).to_u64()
+            out[o] = px
+            out[o + 1] = pz
+            n += 1
+        }
+    }
+    n
+}
+
+/// Counts structures of `stype` within `radius` blocks of (cx, cz), stopping once `need` are
+/// found. Without `check` this is the cheap placement-only count used as a pre-filter.
+pub fn count_near(stype: i32, mc: i32, flags: u32, seed: i64, cx: i32, cz: i32, radius: i32, need: i32, check: bool) -> i32 needs { seedmap.Cub } {
+    let cfg: [i32; 3] = [0, 0, 0]
+    if seedmap.Cub.struct_config(stype, mc, mut cfg) == 0 { return 0 }
+    let rb = cfg[0] * 16
+    if rb <= 0 { return 0 }
+    let rx0 = div_floor(cx - radius, rb)
+    let rz0 = div_floor(cz - radius, rb)
+    let rx1 = div_floor(cx + radius, rb)
+    let rz1 = div_floor(cz + radius, rb)
+    let r2 = radius.to_i64() * radius.to_i64()
+    let n: i32 = 0
+    let p: [i32; 2] = [0, 0]
+    for rz in rz0..=rz1 {
+        for rx in rx0..=rx1 {
+            if seedmap.Cub.struct_pos(stype, mc, seed, rx, rz, mut p) == 0 { continue }
+            let dx = (p[0] - cx).to_i64()
+            let dz = (p[1] - cz).to_i64()
+            if dx * dx + dz * dz > r2 { continue }
+            if check && seedmap.Cub.viable(stype, mc, flags, seed, p[0], p[1]) == 0 { continue }
+            n += 1
+            if n >= need { return n }
+        }
+    }
+    n
+}
+
+/// Picks a sampling scale that keeps a biome search grid near 64 cells across.
+pub fn sample_scale(radius: i32) -> i32 {
+    if radius <= 128 { 4 } else if radius <= 1024 { 16 } else if radius <= 4096 { 64 } else { 256 }
+}
+
+/// Whether biome `id` occurs within `radius` blocks of (cx, cz), sampled on a grid. `buf` is
+/// scratch of at least 129 * 129 cells.
+pub fn biome_near(id: i32, mc: i32, flags: u32, seed: i64, dim: i32, cx: i32, cz: i32, radius: i32, y: i32, mut buf: [i32]) -> bool needs { seedmap.Cub } {
+    let s = sample_scale(radius)
+    let gx = div_floor(cx - radius, s)
+    let gz = div_floor(cz - radius, s)
+    let n = std.num.min(div_floor(cx + radius, s) - gx + 1, 129)
+    if seedmap.Cub.gen(mc, flags, seed, dim, s, gx, gz, n, n, y, mut buf) != 0 { return false }
+    let r2 = radius.to_i64() * radius.to_i64()
+    let half = s / 2
+    for j in 0..n {
+        for i in 0..n {
+            if buf[(j * n + i).to_u64()] != id { continue }
+            let dx = ((gx + i) * s + half - cx).to_i64()
+            let dz = ((gz + j) * s + half - cz).to_i64()
+            if dx * dx + dz * dz <= r2 + (s * s).to_i64() { return true }
+        }
+    }
+    false
+}
+
+test "floor division rounds toward negative infinity" {
+    assert div_floor(7, 2) == 3
+    assert div_floor(-7, 2) == -4
+    assert div_floor(-8, 2) == -4
+    assert div_floor(0, 512) == 0
+    assert div_floor(-1, 512) == -1
+}
+
+test "the 26.4 map at the origin is ocean for seed 12345" {
+    provide { seedmap.Cub } {
+        let ids: Vec<i32> = Vec.filled(36, 0)
+        let hts: Vec<f32> = Vec.filled(36, 0.0)
+        let px: Vec<u8> = Vec.filled(64, 0)
+        let none: Vec<u8> = []
+        let rc = tile(33, 0, 12345, 0, 4, 0, 0, 4, 4, 64, seedmap.render.OPT_RELIEF, none, mut ids, mut hts, mut px)
+        assert rc == 0
+        assert px[3] == 255
+        assert seedmap.Cub.biome_at(33, 0, 12345, 0, 0, 63, 0) == 0
+    }
+}
+
+test "villages are found near the origin and verified" {
+    provide { seedmap.Cub } {
+        let out: Vec<i32> = Vec.filled(512, 0)
+        let loose = scan(5, 33, 0, 12345, -4096, -4096, 4096, 4096, false, mut out)
+        let exact = scan(5, 33, 0, 12345, -4096, -4096, 4096, 4096, true, mut out)
+        assert loose > 0
+        assert exact > 0
+        assert exact <= loose
+    }
+}
