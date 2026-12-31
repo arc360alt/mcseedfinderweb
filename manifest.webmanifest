@@ -1,0 +1,10 @@
+{
+  "name": "Seedmap",
+  "short_name": "Seedmap",
+  "description": "Minecraft seed map and seed finder, Beta 1.7 to 26.4.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ebefe4",
+  "theme_color": "#ebefe4",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

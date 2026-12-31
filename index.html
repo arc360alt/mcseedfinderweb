@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ebefe4">
+  <meta name="description" content="A fast Minecraft seed map and seed finder for Java Edition Beta 1.7 through 26.4, written in Blood.">
+  <title>Seedmap</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="app" id="app" data-view="world" data-rail="collapsed">
+
+    <!-- Navigation rail (M3 Expressive: collapsed 96dp / expanded) -->
+    <nav class="rail" aria-label="Sections">
+      <div class="rail-top">
+        <button class="icon-btn" id="rail-toggle" data-tip="Expand menu" aria-label="Expand menu" aria-expanded="false">
+          <span class="icon">menu</span>
+        </button>
+        <button class="fab fab--rail" id="fab-random" data-tip="Random seed" aria-label="Random seed">
+          <span class="icon">casino</span><span class="fab-label">Random seed</span>
+        </button>
+      </div>
+      <div class="rail-items" role="tablist" aria-orientation="vertical">
+        <button class="rail-item" role="tab" data-view="world" aria-selected="true">
+          <span class="rail-indicator"><span class="icon">public</span><span class="rail-label">World</span></span>
+        </button>
+        <button class="rail-item" role="tab" data-view="layers" aria-selected="false">
+          <span class="rail-indicator"><span class="icon">layers</span><span class="rail-label">Layers</span></span>
+        </button>
+        <button class="rail-item" role="tab" data-view="finder" aria-selected="false">
+          <span class="rail-indicator"><span class="icon">travel_explore</span><span class="rail-label">Finder</span></span>
+          <span class="badge" id="finder-badge" hidden></span>
+        </button>
+        <button class="rail-item" role="tab" data-view="style" aria-selected="false">
+          <span class="rail-indicator"><span class="icon">palette</span><span class="rail-label">Style</span></span>
+        </button>
+        <button class="rail-item" role="tab" data-view="about" aria-selected="false">
+          <span class="rail-indicator"><span class="icon">info</span><span class="rail-label">About</span></span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Side pane -->
+    <aside class="pane panel" id="panel" aria-label="Controls">
+      <div class="sheet-handle" aria-hidden="true"></div>
+
+      <!-- World -->
+      <section class="view" data-view="world">
+        <header class="view-head">
+          <h1 class="headline">World</h1>
+          <p class="supporting">Pick a version and dimension, then explore.</p>
+        </header>
+
+        <div class="field-label">Version</div>
+        <button class="select" id="version-btn" aria-haspopup="listbox">
+          <span class="icon">deployed_code</span>
+          <span class="select-value" id="version-label">26.4</span>
+          <span class="select-sub" id="version-sub">Deep Freeze</span>
+          <span class="icon select-arrow">expand_more</span>
+        </button>
+
+        <div class="field-label">Dimension</div>
+        <div class="group-connected" id="dim-group" role="radiogroup" aria-label="Dimension">
+          <button class="btn btn--tonal" role="radio" data-dim="0" aria-checked="true"><span class="icon">forest</span><span>Overworld</span></button>
+          <button class="btn btn--tonal" role="radio" data-dim="-1" aria-checked="false"><span class="icon">local_fire_department</span><span>Nether</span></button>
+          <button class="btn btn--tonal" role="radio" data-dim="1" aria-checked="false"><span class="icon">dark_mode</span><span>End</span></button>
+        </div>
+
+        <div class="list">
+          <label class="list-item" id="large-row">
+            <span class="icon list-lead">zoom_out_map</span>
+            <span class="list-text"><span class="list-title">Large biomes</span><span class="list-sub">The “Large Biomes” world type</span></span>
+            <span class="switch"><input type="checkbox" id="opt-large"><span class="switch-track"><span class="switch-thumb"><span class="icon">check</span></span></span></span>
+          </label>
+          <label class="list-item">
+            <span class="icon list-lead">landscape</span>
+            <span class="list-text"><span class="list-title">Terrain relief</span><span class="list-sub">Shade slopes and ocean depth (1.18+)</span></span>
+            <span class="switch"><input type="checkbox" id="opt-relief" checked><span class="switch-track"><span class="switch-thumb"><span class="icon">check</span></span></span></span>
+          </label>
+          <label class="list-item">
+            <span class="icon list-lead">border_style</span>
+            <span class="list-text"><span class="list-title">Biome borders</span></span>
+            <span class="switch"><input type="checkbox" id="opt-outline"><span class="switch-track"><span class="switch-thumb"><span class="icon">check</span></span></span></span>
+          </label>
+        </div>
+
+        <div class="field-label with-value">Height <span class="value-pill" id="y-value">Y 64</span></div>
+        <div class="slider" id="y-slider" data-min="-64" data-max="320" data-step="8" data-value="64" aria-label="Height (Y)"></div>
+        <p class="hint">Underground biomes such as Ice Caves (26.4), Sulfur Caves and Deep Dark show up below Y 0.</p>
+
+        <div class="cards" id="world-facts">
+          <button class="card card--filled fact" id="fact-spawn">
+            <span class="fact-shape" data-shape="heart"></span>
+            <span class="fact-text"><span class="fact-title">World spawn</span><span class="fact-value" id="spawn-value">—</span></span>
+            <span class="icon">arrow_forward</span>
+          </button>
+          <button class="card card--filled fact" id="fact-stronghold">
+            <span class="fact-shape" data-shape="sunny"></span>
+            <span class="fact-text"><span class="fact-title">Nearest stronghold</span><span class="fact-value" id="stronghold-value">—</span></span>
+            <span class="icon">arrow_forward</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Layers -->
+      <section class="view" data-view="layers" hidden>
+        <header class="view-head">
+          <h1 class="headline">Layers</h1>
+          <p class="supporting">What to draw over the biomes.</p>
+        </header>
+        <div class="field-label">Markers</div>
+        <div class="chips" id="special-chips"></div>
+        <div class="field-label">Structures</div>
+        <div class="chips" id="struct-chips"></div>
+        <div class="field-label with-value">Highlight biomes <button class="btn btn--text btn--xs" id="hl-clear">Clear</button></div>
+        <div class="search-field">
+          <span class="icon">search</span>
+          <input id="biome-search" type="search" placeholder="Search biomes" autocomplete="off">
+        </div>
+        <div class="biome-list" id="biome-list" role="listbox" aria-multiselectable="true"></div>
+      </section>
+
+      <!-- Finder -->
+      <section class="view" data-view="finder" hidden>
+        <header class="view-head">
+          <h1 class="headline">Seed finder</h1>
+          <p class="supporting">Describe the world you want. Every seed found is checked against the real generator for the version you picked.</p>
+        </header>
+        <div class="conditions" id="conditions"></div>
+        <div class="add-row">
+          <button class="btn btn--outlined" id="add-condition"><span class="icon">add</span><span>Add condition</span></button>
+        </div>
+
+        <div class="finder-run">
+          <div class="split-btn" id="find-split">
+            <button class="btn btn--filled btn--m split-lead" id="find-start"><span class="icon">play_arrow</span><span id="find-start-label">Start search</span></button>
+            <button class="btn btn--filled btn--m split-trail" id="find-mode" aria-haspopup="menu" aria-label="Search options"><span class="icon">keyboard_arrow_down</span></button>
+          </div>
+          <div class="finder-stats" id="finder-stats">
+            <div class="stat"><span class="stat-value" id="stat-checked">0</span><span class="stat-label">checked</span></div>
+            <div class="stat"><span class="stat-value" id="stat-rate">0</span><span class="stat-label">seeds / s</span></div>
+            <div class="stat"><span class="stat-value" id="stat-found">0</span><span class="stat-label">found</span></div>
+          </div>
+          <div class="wavy" id="finder-progress" hidden></div>
+        </div>
+
+        <div class="field-label with-value">Results <button class="btn btn--text btn--xs" id="results-copy" disabled>Copy all</button></div>
+        <div class="results" id="results">
+          <div class="empty" id="results-empty">
+            <span class="empty-shape" data-shape="flower"></span>
+            <p>No seeds yet. Add conditions and start a search.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Style -->
+      <section class="view" data-view="style" hidden>
+        <header class="view-head">
+          <h1 class="headline">Style</h1>
+          <p class="supporting">Dynamic colour from Google's Material colour system.</p>
+        </header>
+        <div class="field-label">Theme</div>
+        <div class="group-connected" id="mode-group" role="radiogroup" aria-label="Theme">
+          <button class="btn btn--tonal" role="radio" data-mode="light" aria-checked="false"><span class="icon">light_mode</span><span>Light</span></button>
+          <button class="btn btn--tonal" role="radio" data-mode="system" aria-checked="true"><span class="icon">brightness_auto</span><span>Auto</span></button>
+          <button class="btn btn--tonal" role="radio" data-mode="dark" aria-checked="false"><span class="icon">dark_mode</span><span>Dark</span></button>
+        </div>
+        <div class="field-label">Colour</div>
+        <div class="swatches" id="swatches"></div>
+        <label class="list-item">
+          <span class="icon list-lead">colorize</span>
+          <span class="list-text"><span class="list-title">Match the world</span><span class="list-sub">Take the colour from the biome at spawn</span></span>
+          <span class="switch"><input type="checkbox" id="opt-match"><span class="switch-track"><span class="switch-thumb"><span class="icon">check</span></span></span></span>
+        </label>
+        <div class="field-label">Scheme</div>
+        <div class="chips" id="variant-chips"></div>
+        <div class="field-label">Contrast</div>
+        <div class="group-connected" id="contrast-group" role="radiogroup" aria-label="Contrast">
+          <button class="btn btn--tonal" role="radio" data-contrast="0" aria-checked="true"><span>Standard</span></button>
+          <button class="btn btn--tonal" role="radio" data-contrast="0.5" aria-checked="false"><span>Medium</span></button>
+          <button class="btn btn--tonal" role="radio" data-contrast="1" aria-checked="false"><span>High</span></button>
+        </div>
+      </section>
+
+      <!-- About -->
+      <section class="view" data-view="about" hidden>
+        <header class="view-head">
+          <span class="about-shape" data-shape="cookie12"></span>
+          <h1 class="display">Seedmap</h1>
+          <p class="supporting">A seed map and seed finder for Minecraft: Java Edition, Beta 1.7 to 26.4.</p>
+        </header>
+        <div class="card card--outlined about-card">
+          <h2 class="title">How it works</h2>
+          <p>The engine is written in <a href="https://github.com/anomalyco/blood" target="_blank" rel="noopener">Blood</a> and compiled to WebAssembly. It runs in a pool of Web Workers in your browser: no server, nothing uploaded. Biome generation is <a href="https://github.com/Cubitect/cubiomes" target="_blank" rel="noopener">cubiomes</a> with <a href="https://github.com/Fezumlix/cubiomes/tree/mc-26.4" target="_blank" rel="noopener">26.x support by Fezumlix</a>.</p>
+        </div>
+        <div class="card card--outlined about-card">
+          <h2 class="title">Keys</h2>
+          <p><kbd>Drag</kbd> pan · <kbd>Wheel</kbd> / <kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>Double-click</kbd> zoom in · <kbd>Arrows</kbd> move · <kbd>/</kbd> edit seed · <kbd>G</kbd> go to coordinates · <kbd>R</kbd> random seed</p>
+        </div>
+        <div class="card card--outlined about-card">
+          <h2 class="title">Credits</h2>
+          <p>cubiomes © Cubitect (MIT) · 26.x support © Fezumlix (MIT) · musl math © Rich Felker et al. (MIT) · Material color utilities and Material Shapes © Google (Apache-2.0) · Google Sans Flex and Material Symbols © Google (OFL / Apache-2.0). Not affiliated with Mojang or Microsoft. See THIRD-PARTY-NOTICES.md.</p>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Map pane -->
+    <main class="pane stage" id="stage">
+      <canvas id="map" tabindex="0" aria-label="Biome map. Drag to pan, scroll to zoom."></canvas>
+
+      <div class="top-bar">
+        <div class="search-bar" id="seed-bar">
+          <span class="icon search-lead">tag</span>
+          <input id="seed-input" type="text" inputmode="text" spellcheck="false" autocomplete="off" placeholder="Seed (number or text)" aria-label="Seed">
+          <span class="seed-resolved" id="seed-resolved"></span>
+          <button class="icon-btn" id="seed-copy" data-tip="Copy seed" aria-label="Copy seed"><span class="icon">content_copy</span></button>
+        </div>
+        <div class="loader" id="loader" aria-hidden="true"><svg viewBox="0 0 48 48"><path id="loader-path"/></svg></div>
+      </div>
+
+      <div class="info-chip" id="info-chip" aria-live="polite">
+        <span class="info-swatch" id="info-swatch"></span>
+        <span class="info-biome" id="info-biome">Move over the map</span>
+        <span class="info-coords" id="info-coords"></span>
+      </div>
+
+      <div class="toolbar-wrap">
+        <div class="toolbar toolbar--vibrant" role="toolbar" aria-label="Map tools">
+          <button class="icon-btn" id="tb-zoom-out" data-tip="Zoom out" aria-label="Zoom out"><span class="icon">remove</span></button>
+          <span class="zoom-readout" id="zoom-readout">1:1</span>
+          <button class="icon-btn" id="tb-zoom-in" data-tip="Zoom in" aria-label="Zoom in"><span class="icon">add</span></button>
+          <span class="toolbar-sep"></span>
+          <button class="icon-btn" id="tb-spawn" data-tip="Go to spawn" aria-label="Go to spawn"><span class="icon">home_pin</span></button>
+          <button class="icon-btn" id="tb-goto" data-tip="Go to coordinates (G)" aria-label="Go to coordinates"><span class="icon">pin_drop</span></button>
+          <button class="icon-btn icon-btn--toggle" id="tb-grid" data-tip="Grid" aria-label="Grid" aria-pressed="true"><span class="icon">grid_4x4</span></button>
+          <button class="icon-btn" id="tb-shot" data-tip="Save image" aria-label="Save image"><span class="icon">photo_camera</span></button>
+          <button class="icon-btn" id="tb-share" data-tip="Copy link" aria-label="Copy link"><span class="icon">share</span></button>
+        </div>
+        <button class="fab fab--primary" id="tb-random" data-tip="Random seed (R)" aria-label="Random seed"><span class="icon">casino</span></button>
+      </div>
+
+      <div class="popover card" id="popover" hidden></div>
+    </main>
+  </div>
+
+  <div class="menu" id="menu" role="menu" hidden></div>
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <div class="snackbar-host" id="snackbars" aria-live="polite"></div>
+
+  <dialog class="dialog" id="goto-dialog">
+    <form method="dialog">
+      <span class="dialog-icon icon">pin_drop</span>
+      <h2 class="dialog-title">Go to coordinates</h2>
+      <p class="dialog-text">Type block coordinates, or paste a <code>/tp</code> command or F3 position.</p>
+      <div class="text-field"><input id="goto-x" inputmode="numeric" placeholder=" " autocomplete="off"><label for="goto-x">X</label></div>
+      <div class="text-field"><input id="goto-z" inputmode="numeric" placeholder=" " autocomplete="off"><label for="goto-z">Z</label></div>
+      <div class="dialog-actions">
+        <button class="btn btn--text" value="cancel">Cancel</button>
+        <button class="btn btn--filled" value="go" id="goto-go">Go</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="boot" id="boot">
+    <div class="boot-card">
+      <svg class="boot-shape" viewBox="0 0 96 96"><path id="boot-path"/></svg>
+      <div class="boot-title">Seedmap</div>
+      <div class="boot-sub" id="boot-sub">Starting the Blood engine…</div>
+    </div>
+  </div>
+</body>
+</html>
