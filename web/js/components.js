@@ -1,6 +1,7 @@
 // Behaviour for the M3 Expressive components in css/components.css.
 
 import { Spring } from './spring.js';
+import { isCompact } from './mobile.js';
 import { morphPoints, toPath, shapeSvg, LOADING_SEQUENCE } from './shapes.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -100,13 +101,25 @@ export function openMenu(anchor, items, { width } = {}) {
       buttons.push(b);
       menu.append(b);
     }
-    const r = anchor.getBoundingClientRect();
-    menu.style.minWidth = (width ?? r.width) + 'px';
-    const mh = menu.getBoundingClientRect().height;
-    const below = innerHeight - r.bottom - 8;
-    let top = below >= Math.min(mh, 280) ? r.bottom + 4 : Math.max(8, r.top - mh - 4);
-    menu.style.top = top + 'px';
-    menu.style.left = Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.left)) + 'px';
+    // Phones: a modal bottom sheet (scrim, drag handle, swipe down to dismiss) instead of a dropdown.
+    const asSheet = isCompact();
+    menu.classList.toggle('menu--sheet', asSheet);
+    let scrim = null, undrag = null;
+    if (asSheet) {
+      menu.prepend(el('div', { class: 'menu-handle', 'aria-hidden': 'true' }));
+      menu.style.top = menu.style.left = menu.style.minWidth = menu.style.transform = '';
+      scrim = el('div', { class: 'menu-scrim' });
+      menu.before(scrim);
+      undrag = sheetDismissGesture(menu, () => { close(); resolve(undefined); });
+    } else {
+      const r = anchor.getBoundingClientRect();
+      menu.style.minWidth = (width ?? r.width) + 'px';
+      const mh = menu.getBoundingClientRect().height;
+      const below = innerHeight - r.bottom - 8;
+      const top = below >= Math.min(mh, 280) ? r.bottom + 4 : Math.max(8, r.top - mh - 4);
+      menu.style.top = top + 'px';
+      menu.style.left = Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.left)) + 'px';
+    }
     menu.dataset.open = '';
     anchor.setAttribute('aria-expanded', 'true');
     buttons[focusIdx]?.focus({ preventScroll: true });
@@ -119,6 +132,9 @@ export function openMenu(anchor, items, { width } = {}) {
     };
     const onDown = (e) => { if (!menu.contains(e.target) && !anchor.contains(e.target)) { close(); resolve(undefined); } };
     function close() {
+      scrim?.remove();
+      undrag?.();
+      menu.style.transform = '';
       menu.hidden = true;
       delete menu.dataset.open;
       anchor.setAttribute('aria-expanded', 'false');
@@ -130,6 +146,38 @@ export function openMenu(anchor, items, { width } = {}) {
     document.addEventListener('keydown', onKey, true);
     setTimeout(() => document.addEventListener('pointerdown', onDown, true));
   });
+}
+
+// Swipe-down-to-dismiss for a modal bottom sheet: only from the top of its scroll range.
+function sheetDismissGesture(sheet, dismiss) {
+  let y0 = null, dy = 0, t0 = 0;
+  const start = (e) => { if (e.touches.length === 1 && sheet.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; t0 = performance.now(); } else y0 = null; };
+  const move = (e) => {
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { sheet.style.transform = ''; return; }
+    if (e.cancelable) e.preventDefault();
+    sheet.style.transition = 'none';
+    sheet.style.transform = `translateY(${dy}px)`;
+  };
+  const end = () => {
+    if (y0 == null) return;
+    y0 = null;
+    sheet.style.transition = '';
+    const fast = dy / Math.max(1, performance.now() - t0) > 0.5;
+    if (dy > 96 || (fast && dy > 24)) dismiss();
+    else sheet.style.transform = '';
+  };
+  sheet.addEventListener('touchstart', start, { passive: true });
+  sheet.addEventListener('touchmove', move, { passive: false });
+  sheet.addEventListener('touchend', end);
+  sheet.addEventListener('touchcancel', end);
+  return () => {
+    sheet.removeEventListener('touchstart', start);
+    sheet.removeEventListener('touchmove', move);
+    sheet.removeEventListener('touchend', end);
+    sheet.removeEventListener('touchcancel', end);
+  };
 }
 
 // ---------- Slider ----------

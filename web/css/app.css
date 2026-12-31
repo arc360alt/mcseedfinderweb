@@ -323,45 +323,130 @@
   .app { --panel-w: 340px; }
 }
 
-/* ---------- Compact windows: navigation bar + bottom sheet ---------- */
+/* ---------- Compact windows (phones): navigation bar + bottom sheet ----------
+ * The pane becomes an M3 standard bottom sheet (js/mobile.js drags it between closed, half and
+ * full on the expressive default spatial spring and exposes --sheet-visible / --sheet-cover);
+ * the rail becomes the 64dp M3 Expressive navigation bar; map chrome respects safe areas. */
 @media (max-width: 760px) {
+  :root { --nav-h: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  html, body { overscroll-behavior: none; }
+  body { -webkit-tap-highlight-color: transparent; }
   .app {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto;
+    grid-template-rows: 1fr var(--nav-h);
     padding: 0;
     gap: 0;
   }
   .stage { grid-row: 1; grid-column: 1; border-radius: 0; }
+
+  /* Navigation bar */
   .rail {
     grid-row: 2;
+    position: relative;
+    z-index: 12;
     flex-direction: row;
-    padding: 0;
-    height: 80px;
-    background: var(--md-sys-color-surface-container);
     gap: 0;
+    height: var(--nav-h);
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    background: var(--md-sys-color-surface-container);
   }
   .rail-top { display: none; }
-  .rail-items { flex-direction: row; gap: 0; justify-content: space-around; height: 100%; align-items: center; }
-  .rail-item { flex: 1; }
-  .panel {
+  .rail-items { flex-direction: row; gap: 0; justify-content: space-around; align-items: stretch; height: 64px; }
+  .rail-item { flex: 1; justify-content: center; min-width: 0; }
+  .rail-indicator { gap: 4px; }
+  .rail-label { font-size: 12px; }
+  .badge { top: 4px; }
+
+  /* Bottom sheet */
+  .panel,
+  .app[data-panel='closed'] .panel {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 80px;
-    max-height: 62dvh;
+    bottom: var(--nav-h);
     z-index: 10;
+    height: var(--sheet-full, 70dvh);
+    transform: translateY(100%);
+    opacity: 1;
+    transition: none;
+    will-change: transform;
     border-radius: var(--md-sys-shape-corner-extra-large) var(--md-sys-shape-corner-extra-large) 0 0;
     background: var(--md-sys-color-surface-container-low);
     box-shadow: var(--md-elevation-1);
-    transition: transform var(--md-spring-default-spatial-duration) var(--md-spring-default-spatial), opacity 200ms;
+    overflow-y: hidden;            /* the content scrolls once the sheet is at full height */
   }
-  .app[data-panel='closed'] .panel { transform: translateY(105%); }
-  .sheet-handle { display: block; width: 32px; height: 4px; border-radius: 2px; margin: 16px auto 0; background: var(--md-sys-color-on-surface-variant); opacity: 0.4; }
-  .toolbar-wrap { bottom: 12px; }
-  .toolbar .icon-btn { --size: 40px; }
-  .toolbar { height: 56px; }
-  .zoom-readout, #tb-shot, #tb-share { display: none; }
-  .info-chip { top: 76px; right: auto; left: 12px; height: 40px; }
-  .top-bar { top: 12px; left: 12px; right: 12px; }
-  .snackbar-host { bottom: 160px; }
+  .app[data-panel='closed'] .panel { pointer-events: none; }
+  .panel.sheet-full { overflow-y: auto; }
+  .panel.sheet-dragging { user-select: none; }
+  .sheet-handle {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 28px;
+    margin-bottom: -8px;
+    background: inherit;
+    cursor: grab;
+    touch-action: none;
+  }
+  .sheet-handle::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 12px;
+    width: 32px;
+    height: 4px;
+    translate: -50% 0;
+    border-radius: 2px;
+    background: var(--md-sys-color-on-surface-variant);
+    opacity: 0.4;
+  }
+  .view { padding: 4px 16px 32px; }
+  .view-head { padding: 8px 4px 4px; }
+  .view-head .display, .view-head h1 { font: var(--md-sys-typescale-emphasized-headline-medium); }
+
+  /* Map chrome */
+  .top-bar { top: calc(env(safe-area-inset-top, 0px) + 12px); left: 12px; right: 12px; }
+  .search-bar { width: 100%; height: 52px; }
+  .top-bar .loader { position: absolute; right: 2px; top: 60px; width: 40px; height: 40px; }
+  .top-bar .loader svg { width: 32px; height: 32px; }
+  .info-chip {
+    top: calc(env(safe-area-inset-top, 0px) + 72px);
+    left: 12px;
+    right: auto;
+    height: 40px;
+    max-width: calc(100% - 72px);
+  }
+  .info-chip.is-blank { display: none; }
+  .info-coords { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+  /* Floating toolbar: rides on top of a half-open sheet, steps aside as it nears full. Zoom is
+     by pinch on touch screens, so the toolbar keeps the actions instead. */
+  .toolbar-wrap {
+    bottom: 12px;
+    translate: -50% calc(-1 * var(--sheet-visible, 0px));
+    opacity: calc(1 - var(--sheet-cover, 0));
+  }
+  .app.sheet-covers-tools .toolbar-wrap { pointer-events: none; }
+  #tb-zoom-out, #tb-zoom-in, .zoom-readout, .toolbar-sep { display: none; }
+
+  /* Structure details: a card docked above the navigation bar and any open sheet. */
+  .popover.docked {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: calc(var(--nav-h) + var(--sheet-visible, 0px) + 12px);
+    z-index: 30;
+    min-width: 0;
+    transform-origin: bottom center;
+    animation: dock-in var(--md-spring-default-spatial-duration) var(--md-spring-default-spatial) both;
+  }
+  .popover.docked .pop-actions .btn { flex: 1; }
+
+  /* Above the floating toolbar (which rides on the sheet); once a full sheet hides the toolbar,
+     just above the navigation bar. */
+  .snackbar-host { bottom: calc(var(--nav-h) + 16px + (var(--sheet-visible, 0px) + 76px) * (1 - var(--sheet-cover, 0))); width: calc(100% - 24px); }
+  .dialog { width: calc(100% - 32px); max-width: 420px; }
 }
+@keyframes dock-in { from { opacity: 0; transform: translateY(32px) scale(0.96); } }

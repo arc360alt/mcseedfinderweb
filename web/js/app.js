@@ -5,6 +5,7 @@ import { applyTheme, onSystemThemeChange, VARIANTS, SOURCE_SWATCHES } from './th
 import { EnginePool } from './engine.js';
 import { SeedMap } from './map.js';
 import { Finder } from './finder.js';
+import { BottomSheet, isCompact } from './mobile.js';
 import { BIOMES, VERSIONS, LEGACY_NAMES, AVAILABLE } from './data.js';
 import { STRUCTURE_TYPES, SPECIAL } from './structures.js';
 import { shapeSvg, morphPoints, toPath } from './shapes.js';
@@ -95,7 +96,7 @@ const app = {
   openSeed(seed) {
     $('#seed-input').value = seed;
     setSeedText(seed);
-    if (innerWidth <= 760) closePanel();
+    if (isCompact()) closePanel();
   },
   loaderHold(on) { loaderHolds += on ? 1 : -1; updateLoader(); },
   pickBiome: (anchor, current, onlyDim) => pickBiome(anchor, current, onlyDim),
@@ -134,6 +135,7 @@ async function boot() {
   buildStylePanel();
   buildToolbar();
   buildRail();
+  new BottomSheet({ app: $('#app'), panel: $('#panel'), stage: $('#stage'), onDismiss: closePanel });
   finder = new Finder(app);
   paintShapes(document);
 
@@ -272,8 +274,10 @@ function onView(v) {
 
 let lastSwatch = -2;
 if (matchMedia('(hover: none)').matches) $('#info-biome').textContent = 'Tap the map';
+$('#info-chip').classList.add('is-blank');
 function showHover(h) {
   if (!h) return;
+  $('#info-chip').classList.remove('is-blank');
   const dims = { 0: '', '-1': ' · Nether', 1: ' · End' };
   const id = h.biome;
   const b = biomes.get(id);
@@ -306,6 +310,16 @@ function onSelect({ x, z, marker, sx, sy }) {
       el('button', { class: 'icon-btn', 'aria-label': 'Close', onclick: hidePopover }, icon('close'))),
   );
   pop.hidden = false;
+  pop.style.animation = 'none';
+  void pop.offsetWidth;
+  pop.style.animation = '';
+  if (isCompact()) {
+    // Phones: a card docked above the navigation bar (and any open sheet), full width.
+    pop.classList.add('docked');
+    pop.style.left = pop.style.top = pop.style.transformOrigin = '';
+    return;
+  }
+  pop.classList.remove('docked');
   // offsetWidth/Height ignore the pop-in scale transform, so this is the popover's real size.
   const w = pop.offsetWidth, h = pop.offsetHeight;
   const stage = $('#stage');
@@ -319,9 +333,6 @@ function onSelect({ x, z, marker, sx, sy }) {
   // Grow out of the cursor, even when the popover had to shift to stay on screen.
   pop.style.transformOrigin = `${sx - left}px ${below ? -gap : h + gap}px`;
   pop.classList.toggle('below', below);
-  pop.style.animation = 'none';
-  void pop.offsetWidth;
-  pop.style.animation = '';
 }
 function hidePopover() { $('#popover').hidden = true; }
 
@@ -577,12 +588,12 @@ function buildRail() {
     toggle.querySelector('.icon').textContent = exp ? 'menu_open' : 'menu';
     toggle.dataset.tip = exp ? 'Collapse menu' : 'Expand menu';
   });
-  if (innerWidth <= 760) closePanel();
+  if (isCompact()) closePanel();
 }
 
 function closePanel() {
   $('#app').dataset.panel = 'closed';
-  if (innerWidth <= 760) $$('.rail-item').forEach((i) => i.setAttribute('aria-selected', 'false'));
+  if (isCompact()) $$('.rail-item').forEach((i) => i.setAttribute('aria-selected', 'false'));
 }
 
 // ---------- shortcuts ----------

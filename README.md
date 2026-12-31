@@ -26,7 +26,10 @@ no server-side code, and seeds never leave the browser.
 - **Material 3 Expressive UI.** Dynamic colour from material-color-utilities (2025 spec, nine
   scheme variants, three contrast levels, optional "match the world" theming). Spring motion
   tokens, the MaterialShapes library with a morphing loading indicator, connected button groups, a
-  floating toolbar, a navigation rail and, on phones, a navigation bar and bottom sheet.
+  floating toolbar and a navigation rail.
+- **Phone layout.** A 64dp navigation bar and a draggable bottom sheet (closed, half, full; fling
+  to snap). Menus open as swipe-to-dismiss sheets, structure details dock above the bar, the
+  toolbar rides on top of the sheet, and safe areas are respected on notched phones.
 - Shareable links (`#seed=…&v=…&dim=…&x=…&z=…&zoom=…`), PNG export, and `/tp` commands copied
   from markers.
 
